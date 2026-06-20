@@ -1,0 +1,100 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")   // pooled connection (pgbouncer), port 6543
+  directUrl = env("DIRECT_URL")     // direct connection, port 5432 — required for migrations
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  name               String
+  email              String     @unique
+  passwordHash       String
+  role               Role       @default(EMPLOYEE)
+  department         String?
+  avatar             String?
+  reputation         Int        @default(0)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  questions          Question[]
+  answers            Answer[]
+
+  @@map("users")
+}
+
+model Question {
+  id               String      @id @default(cuid())
+  title            String
+  description      String
+  tags             String[]
+  authorId         String
+  author           User        @relation(fields: [authorId], references: [id])
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  views            Int         @default(0)
+  votes            Int         @default(0)
+  upvoterIds       String[]    @default([])
+  downvoterIds     String[]    @default([])
+  acceptedAnswerId String?     @unique
+  answerCount      Int         @default(0)
+
+  answers          Answer[]
+  insights         AIInsight[]
+
+  @@index([authorId])
+  @@index([createdAt])
+  @@index([tags])
+  @@map("questions")
+}
+
+model Answer {
+  id           String    @id @default(cuid())
+  content      String
+  questionId   String
+  question     Question  @relation(fields: [questionId], references: [id])
+  authorId     String
+  author       User      @relation(fields: [authorId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  votes        Int       @default(0)
+  upvoterIds   String[]  @default([])
+  downvoterIds String[]  @default([])
+  isAccepted   Boolean   @default(false)
+
+  @@index([questionId])
+  @@index([authorId])
+  @@map("answers")
+}
+
+model AIInsight {
+  id          String       @id @default(cuid())
+  type        InsightType
+  questionId  String?
+  question    Question?    @relation(fields: [questionId], references: [id])
+  content     String
+  metadata    Json
+  generatedAt DateTime     @default(now())
+  expiresAt   DateTime?
+
+  @@map("ai_insights")
+}
+
+enum Role {
+  EMPLOYEE
+  ADMIN
+}
+
+enum InsightType {
+  SENTIMENT
+  SUMMARY
+  GAP_ANALYSIS
+  TOPIC_CLUSTERING
+  RECOMMENDATION
+}
